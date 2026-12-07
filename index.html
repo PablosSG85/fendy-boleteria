@@ -362,6 +362,28 @@
     #tab-bole .totBox b{font-size:18px;}
     #tab-bole .totBox span{font-size:10px;}
   }
+  /* ===== PANEL DE USUARIOS + ACTIVACIÓN DE CLAVE ===== */
+  #activar{position:fixed; inset:0; background:var(--bg); z-index:220; display:flex; align-items:center; justify-content:center; padding:calc(22px + env(safe-area-inset-top)) 22px 22px; overflow:auto;}
+  #usuarios{position:fixed; inset:0; background:var(--bg); z-index:160; overflow-y:auto; display:none;}
+  #usuarios.show{display:block;}
+  .uCard{background:linear-gradient(180deg,#1C1723,#171320); border:1px solid rgba(201,150,43,.22); border-radius:14px; padding:13px 14px; margin-bottom:10px;}
+  .uCard.off{opacity:.65; border-color:rgba(179,84,106,.32);}
+  .uTop{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .uEmail{font-size:13px; color:var(--dim); margin-top:2px; word-break:break-all;}
+  .uMeta{font-size:12px; color:var(--dim); margin-top:6px; line-height:1.45;}
+  .uBadges{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .uBadge{font-size:11px; font-weight:700; border-radius:999px; padding:3px 9px; letter-spacing:.3px;}
+  .uBadge.on{background:var(--freebg); color:var(--free); border:1px solid rgba(150,199,162,.5);}
+  .uBadge.off{background:#241318; color:#D9A3AF; border:1px solid rgba(179,84,106,.5);}
+  .uBadge.pend{background:var(--pagobg); color:var(--pago); border:1px solid rgba(216,188,127,.45);}
+  .uBadge.auto{background:var(--extbg); color:var(--ext); border:1px solid rgba(176,162,214,.45);}
+  .uRowBtns{display:flex; flex-wrap:wrap; gap:8px; margin-top:11px;}
+  .uBtn{flex:1; min-width:120px; border:1px solid var(--line); background:var(--card2); color:var(--txt); font-size:13px; font-weight:650; padding:10px 12px; border-radius:999px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;}
+  .uBtn.pri{background:linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.05) 45%, rgba(60,38,4,.16) 100%), var(--texOro) center/cover; color:#2f1d04; border:none; text-shadow:0 1px 1px rgba(255,250,220,.45);}
+  .uBtn.dan{background:#2a1119; color:#FFB0C2; border-color:rgba(225,29,72,.45);}
+  .uCheck{display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:10px 12px; background:var(--card2); border:1px solid var(--line); border-radius:12px; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:500; font-size:13px; color:var(--txt);}
+  .uCheck input{width:19px; height:19px; margin-top:1px; accent-color:var(--oro); flex:none;}
+  .uLinkBox{background:#120f17; border:1px solid rgba(201,150,43,.3); border-radius:10px; padding:9px 11px; font-size:12px; color:var(--oroClaro); word-break:break-all; margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}
 </style>
 </head>
 <body>
@@ -379,6 +401,51 @@
     <button type="submit" class="btnMain" id="lBtn">ENTRAR</button>
     <div id="lErr"></div>
   </form>
+</div>
+
+<div id="activar" class="hide">
+  <form class="loginBox" onsubmit="completarActivacion(event)">
+    <div class="loginLogo">
+      <img id="actLogo" alt="FENDY">
+      <p id="actSub">CREÁ TU CONTRASEÑA</p>
+    </div>
+    <div class="aviso" id="actSaludo" style="margin-top:0;margin-bottom:14px"></div>
+    <label>Tu correo de ingreso</label>
+    <input type="email" id="actEmail" readonly style="opacity:.75">
+    <label>Elegí tu contraseña (mínimo 6 caracteres)</label>
+    <input type="password" id="actPass1" autocomplete="new-password" placeholder="••••••••" minlength="6" required>
+    <label>Repetir contraseña</label>
+    <input type="password" id="actPass2" autocomplete="new-password" placeholder="••••••••" minlength="6" required>
+    <button type="submit" class="btnMain" id="actBtn">CREAR CONTRASEÑA Y ENTRAR</button>
+    <div id="actErr"></div>
+    <button type="button" class="mBtn gho" style="width:100%;margin-top:10px" onclick="cancelarActivacion()">Ya tengo contraseña · Ir al ingreso</button>
+  </form>
+</div>
+
+<div id="usuarios">
+  <div class="repWrap">
+    <div class="repHead">
+      <div><h2>Socios del día</h2><div class="sub">Agregá, inhabilitá o volvé a habilitar accesos</div></div>
+      <button class="repClose" onclick="cerrarUsuarios()">✕</button>
+    </div>
+    <div class="uCard">
+      <div class="secTitle" style="margin-top:0">Agregar nuevo socio para hoy</div>
+      <form onsubmit="crearUsuario(event)">
+        <label style="margin-top:8px">Nombre visible</label>
+        <input type="text" id="uNombre" placeholder="Ej: Martín (Unión)" maxlength="40" autocomplete="off" required>
+        <label>Correo electrónico</label>
+        <input type="email" id="uEmail" placeholder="socio@correo.com" autocomplete="off" required>
+        <label class="uCheck">
+          <input type="checkbox" id="uAuto" checked>
+          <span>Inhabilitar automáticamente cuando cierra la noche (07:00). Si es por más días, destildalo.</span>
+        </label>
+        <div class="ayuda">Al crearlo te damos un link de un solo uso para mandarle por WhatsApp: la persona elige su propia contraseña. Solo opera la noche abierta (no ve noches anteriores de FENDY).</div>
+        <button type="submit" class="btnMain" id="uBtnCrear" style="margin-top:14px">AGREGAR Y GENERAR LINK</button>
+      </form>
+    </div>
+    <div id="uLista"><div class="cargando">Cargando…</div></div>
+    <div id="uTitulares"></div>
+  </div>
 </div>
 
 <div id="bOtroModal" class="modalBg hide" onclick="if(event.target===this)bOtroCerrar()">
@@ -563,6 +630,10 @@ const KS='fendy_bol_sesion';
 let ses=null, yo=null, evento=null, items=[], sincronizando=false;
 try{ses=JSON.parse(localStorage.getItem(KS)||'null');}catch(e){}
 const esAdmin=()=>!!yo&&yo.rol==='admin';
+const esSocioDia=()=>!!yo&&yo.rol==='socio_dia';
+const esCargador=()=>!!yo&&(yo.rol==='admin'||yo.rol==='socio_dia');
+const esTitular=()=>!!yo&&yo.rol==='admin'&&yo.gestiona_usuarios===true;
+const puedeBorrarFicha=it=>esAdmin()||(esSocioDia()&&!!it&&it.autoriza_id===miId());
 // Estación (puesto): qué boletería es esta compu/celu. Se guarda por dispositivo.
 const ESTACIONES_BOLE=['Arriba','Abajo'];
 let miEstacion=localStorage.getItem('fendy_estacion')||'';
@@ -667,13 +738,17 @@ function salir(){
     {txt:'Sí, salir',tipo:'pri',fn:cerrarSesion},{txt:'Cancelar',tipo:'gho'}]);
 }
 function menu(){
-  const b=[{txt:ICO.llave+' Cambiar mi contraseña',tipo:'sec',fn:pedirNuevaClave}];
+  const b=[];
+  if(esTitular())b.push({txt:ICO.grupo+' Socios del día (usuarios)',tipo:'pri',fn:abrirUsuarios});
+  b.push({txt:ICO.llave+' Cambiar mi contraseña',tipo:'sec',fn:pedirNuevaClave});
   if(yo.rol==='boleteria')b.push({txt:ICO.puerta+' Cambiar boletería (Arriba/Abajo)',tipo:'sec',fn:elegirEstacion});
   if(esMultipuesto())b.push({txt:ICO.puerta+' Cambiar puesto (boletería / barra)',tipo:'sec',fn:elegirPuesto});
   if(esAdmin()){
     if(evento)b.push({txt:ICO.grafico+' Reporte / cerrar noche',tipo:'sec',fn:verReporte});
     b.push({txt:ICO.archivo+' Noches anteriores',tipo:'sec',fn:verHistorico});
     b.push({txt:ICO.grafico+' Exportar datos (Excel)',tipo:'sec',fn:exportarDatos});
+  }else if(esSocioDia()&&evento){
+    b.push({txt:ICO.grafico+' Reporte de esta noche',tipo:'sec',fn:verReporte});
   }
   b.push({txt:'⏻ Cerrar sesión',tipo:'sec',fn:salir});
   b.push({txt:'Cerrar',tipo:'gho'});
@@ -871,7 +946,7 @@ async function verReporte(){
     const rep=await api('/rest/v1/rpc/reporte_noche',{method:'POST',
       body:JSON.stringify({p_evento:evento.id,p_cerrar:false})});
     aviso('');
-    repActual=rep; renderReporte(rep,{permitirCerrar:true});
+    repActual=rep; renderReporte(rep,{permitirCerrar:esAdmin()});
   }catch(e){ aviso(''); alert('No se pudo generar el reporte: '+e.message); }
 }
 async function verHistorico(){
@@ -1300,7 +1375,7 @@ async function sincronizar(){
   if(sincronizando||!evento)return;
   sincronizando=true;
   try{
-    const veBebidas = esAdmin()||yo.rol==='barra';
+    const veBebidas = esCargador()||yo.rol==='barra';
     const tareas=[api(`/rest/v1/anotados?evento_id=eq.${evento.id}&select=*&order=creado_en.desc`)];
     if(veBebidas)tareas.push(api(`/rest/v1/consumos?evento_id=eq.${evento.id}&select=*&order=creado_en.desc`));
     const res=await Promise.all(tareas);
@@ -1594,16 +1669,17 @@ function abrirCargaPersona(n){
     return `<div class="repNo" style="align-items:center">
       <span style="min-width:0"><span class="badge" style="border-color:${col};color:${col};background:${col}18">${esc(c.tipo)}</span>
         <small style="color:var(--dim)"> ${det} · cargó <b style="color:var(--txt)">${esc(c.autoriza||'—')}</b>${c.entregado?` · entregado (${esc(c.entregado_por||'')})`:' · sin retirar'}</small></span>
-      ${esAdmin()?`<button class="btnDel" onclick="cerrarModal();borrarConsumo('${c.id}')">✕</button>`:''}</div>`;}).join('');
+      ${puedeBorrarFicha(c)?`<button class="btnDel" onclick="cerrarModal();borrarConsumo('${c.id}')">✕</button>`:''}</div>`;}).join('');
   const btns=[];
-  if(esAdmin())btns.push({txt:ICO.tacho+' Eliminar todo el pedido ('+list.length+')',tipo:'dan',fn:()=>borrarPedido(n)});
+  const borrables=list.filter(c=>puedeBorrarFicha(c));
+  if(borrables.length)btns.push({txt:ICO.tacho+(esAdmin()?' Eliminar todo el pedido ('+borrables.length+')':' Eliminar mis cargas ('+borrables.length+')'),tipo:'dan',fn:()=>borrarPedido(n)});
   btns.push({txt:'Cerrar',tipo:'gho'});
   // la lista scrollea adentro: con un pedido largo los botones quedan igual a la vista
   modal(n, list.length+' consumo'+(list.length!==1?'s':'')+' esta noche',
     `<div style="max-height:46vh;overflow:auto;margin-right:-4px;padding-right:4px">${body}</div>`, btns);
 }
 function borrarConsumo(id){
-  if(!esAdmin())return; const c=consumos.find(x=>x.id===id); if(!c)return;
+  const c=consumos.find(x=>x.id===id); if(!c||!puedeBorrarFicha(c))return;
   modal('¿Borrar este consumo?',c.nombre+' · '+c.tipo,
     c.entregado?`<div class="aviso">${ICO.alerta} Ese consumo ya figura <b>entregado</b>: si lo borrás sale del reporte de la noche.</div>`:'',
     [{txt:'Sí, borrar',tipo:'dan',fn:()=>eliminarConsumos([id])},
@@ -1613,8 +1689,8 @@ function borrarConsumo(id){
    Antes solo se podia de a uno (✕ por renglon): un pedido de 12 eran 12 confirmaciones.
    Solo admin, igual que el borrado de a uno — la barra no borra, solo entrega. */
 function borrarPedido(nom){
-  if(!esAdmin())return;
-  const list=consumos.filter(c=>c.nombre===nom);
+  if(!esCargador())return;
+  const list=consumos.filter(c=>c.nombre===nom&&puedeBorrarFicha(c));
   if(!list.length)return;
   const ent=list.filter(c=>c.entregado).length;
   const plata=list.reduce((a,c)=>a+(c.precio||0),0);
@@ -1637,7 +1713,7 @@ function borrarPedido(nom){
    verificado nada. Si el server no devolviera las filas, no inventamos un
    numero: se confia en el OK, igual que hacia el borrado de a uno de siempre. */
 async function eliminarConsumos(ids,nom){
-  if(!esAdmin()||!ids.length)return;
+  if(!esCargador()||!ids.length)return;
   aviso('Borrando…','ok');
   let borrados=0, contadas=true;
   try{
@@ -1678,7 +1754,7 @@ function renderBarra(){
   }).join('')||`<div class="sinResultados">${f?'Nadie con ese nombre.':'No hay consumos pendientes.'}</div>`;
   const de=consumos.filter(c=>c.entregado && (!esMultibarra()||c.entregado_por===miBarra)).sort((a,b)=>String(b.entregado_at).localeCompare(String(a.entregado_at)));
   document.getElementById('barraEntregados').innerHTML=de.length
-    ? `<div class="secTitle">Ya entregados (${de.length})</div>`+de.map(c=>`<div class="repNo" style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(c.nombre)}</b> · ${esc(c.tipo)} <small style="color:var(--dim)">· ${c.precio?money(c.precio):'sin cargo'}${esAdmin()&&c.entregado_por?' · '+esc(c.entregado_por):''}</small></span><button class="btnUndo" style="flex:none;padding:6px 12px" onclick="deshacerBarra('${c.id}')">${ICO.deshacer}</button></div>`).join('')
+    ? `<div class="secTitle">Ya entregados (${de.length})</div>`+de.map(c=>`<div class="repNo" style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(c.nombre)}</b> · ${esc(c.tipo)} <small style="color:var(--dim)">· ${c.precio?money(c.precio):'sin cargo'}${esCargador()&&c.entregado_por?' · '+esc(c.entregado_por):''}</small></span><button class="btnUndo" style="flex:none;padding:6px 12px" onclick="deshacerBarra('${c.id}')">${ICO.deshacer}</button></div>`).join('')
     : '';
   const pend2=consumos.filter(c=>!c.entregado);
   document.getElementById('barraTot').innerHTML=`
@@ -1891,7 +1967,7 @@ crearPredictivo(document.getElementById('fNombres'), true);
 
 function pintarQuien(){
   cargarClientes();
-  const rol=esAdmin()?'admin':esMultipuesto()?(miPuesto==='bole'?'boletería':miPuesto==='barra'?'barra':'puesto'):(yo.rol==='barra'?'barra':'boletería');
+  const rol=esAdmin()?'admin':esSocioDia()?'socio del día':esMultipuesto()?(miPuesto==='bole'?'boletería':miPuesto==='barra'?'barra':'puesto'):(yo.rol==='barra'?'barra':'boletería');
   const puestoVal=miPuesto==='bole'?miEstacion:miPuesto==='barra'?miBarra:'';
   const est=(yo&&yo.rol==='boleteria'&&miEstacion)?` · <b style="color:var(--txt)">${esc(miEstacion)}</b>`
     :(esMultipuesto()&&puestoVal)?` · <b style="color:var(--txt)">${esc(puestoVal)}</b>`
@@ -1905,10 +1981,12 @@ async function arrancar(){
     if(!uid)throw new Error('No pudimos leer tu sesión. Volvé a entrar.');
     // ¡filtrar por MI id! los admin pueden ver todos los perfiles,
     // y sin este filtro la app tomaba el de otra persona.
-    const perf=await api('/rest/v1/perfiles?select=nombre,rol,multibarra&id=eq.'+uid);
+    const perf=await api('/rest/v1/perfiles?select=nombre,rol,multibarra,multipuesto,activo,gestiona_usuarios&id=eq.'+uid);
     if(!perf.length)throw new Error('Tu cuenta no tiene perfil asignado.');
+    if(perf[0].activo===false)throw new Error('Tu acceso está inhabilitado. Pedile a un socio de FENDY que lo habilite.');
     yo=perf[0];
     document.getElementById('login').classList.add('hide');
+    document.getElementById('activar').classList.add('hide');
     pintarQuien();
     document.getElementById('firmaAut').innerHTML=`Se anota como autorizado por <b>${esc(yo.nombre)}</b>.`;
     // la boletería tiene que elegir su puesto (Arriba/Abajo) una vez por dispositivo
@@ -1919,11 +1997,25 @@ async function arrancar(){
   }catch(e){ errLogin(e.message); cerrarSesion(); }
 }
 const fechaCorta=f=>new Date(f+'T12:00').toLocaleDateString('es-AR',{weekday:'long',day:'2-digit',month:'2-digit'});
-let primerTick=true;
+let primerTick=true, tickN=0;
 // Cada tick revisa si hay noche abierta y cambia de modo solo (una la abre, todos la ven)
 async function tick(){
   if(!yo)return;
   try{
+    tickN++;
+    if(esSocioDia() || tickN%4===0){
+      const uid=miId();
+      if(uid){
+        const p=await api('/rest/v1/perfiles?select=activo,rol,gestiona_usuarios&id=eq.'+uid);
+        if(!p.length || p[0].activo===false){
+          cerrarUsuarios(); cerrarReporte(); cerrarModal();
+          cerrarSesion();
+          errLogin('Tu acceso fue inhabilitado. Pedile a un socio de FENDY que lo vuelva a habilitar.');
+          return;
+        }
+        yo.rol=p[0].rol; yo.gestiona_usuarios=p[0].gestiona_usuarios;
+      }
+    }
     const evs=await api('/rest/v1/eventos?abierto=eq.true&select=*&order=fecha.desc&limit=1');
     const abierto=evs[0]||null;
     const cambio=(abierto?abierto.id:null)!==(evento?evento.id:null);
@@ -1941,7 +2033,7 @@ async function tick(){
 function entrarModoNoche(){
   document.getElementById('tab-sinNoche').classList.add('hide');
   document.getElementById('evFecha').textContent='Evento: '+fechaCorta(evento.fecha);
-  document.querySelector('nav').classList.toggle('hide', !esAdmin());   // el personal no ve la nav
+  document.querySelector('nav').classList.toggle('hide', !esCargador());   // el personal no ve la nav
   if(esMultipuesto()) irA(miPuesto==='bole'?'bole':'barra','controlar');
   else if(yo.rol==='boleteria') irA('bole','controlar');
   else if(yo.rol==='barra') irA('barra','controlar');
@@ -1997,7 +2089,7 @@ function renderCarga(){
       <div class="cardTop">
         <div><div class="nombre">${esc(it.nombre)}</div>
         <div class="meta">${hora(it)} · autoriza ${esc(it.autoriza)}${ing?` · <b style="color:var(--ok)">${ing}/${tot} adentro</b>`:''}</div></div>
-        <button class="btnDel" onclick="borrar('${it.id}')">✕</button>
+        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')">✕</button>`:''}
       </div>
       <div class="badges">${badges(it)}</div>
       ${it.nota?`<div class="nota">${esc(it.nota)}</div>`:''}
@@ -2049,7 +2141,7 @@ function card(it){
       <div class="meta">${hora(it)} · autoriza <b>${esc(it.autoriza)}</b></div></div>
       <div style="display:flex;align-items:center;gap:4px">
         ${tot>1?`<div class="pill${fin?' ok':''}">${ing}/${tot}</div>`:''}
-        ${esAdmin()?`<button class="btnDel" onclick="borrar('${it.id}')" title="Borrar">✕</button>`:''}
+        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')" title="Borrar">✕</button>`:''}
       </div>
     </div>
     <div class="badges">${badges(it)}</div>
@@ -2061,7 +2153,7 @@ function card(it){
 /* ---------- acciones ---------- */
 async function mover(id,campo,delta){
   const it=items.find(x=>x.id===id); if(!it)return;
-  if(delta===1 && !esAdmin() && yo.rol==='boleteria' && !miEstacion){ elegirEstacion(); return; }
+  if(delta===1 && !esCargador() && yo.rol==='boleteria' && !miEstacion){ elegirEstacion(); return; }
   const c=CONDS.find(x=>x.k===campo);
   const prev=it[c.ing];
   it[c.ing]=Math.max(0,Math.min(it[campo],prev+delta));   // respuesta inmediata
@@ -2075,14 +2167,13 @@ async function mover(id,campo,delta){
 }
 async function todos(id){
   const it=items.find(x=>x.id===id); if(!it)return;
-  if(!esAdmin() && yo.rol==='boleteria' && !miEstacion){ elegirEstacion(); return; }
+  if(!esCargador() && yo.rol==='boleteria' && !miEstacion){ elegirEstacion(); return; }
   try{ const r=await api('/rest/v1/rpc/marcar_todos',{method:'POST',body:JSON.stringify({p_anotado:id,p_estacion:miEstacion})});
     Object.assign(it,r.ficha); renderBole(); renderCarga();
   }catch(e){ aviso('No se pudo marcar: '+e.message); }
 }
 function borrar(id){
-  if(!esAdmin())return;
-  const it=items.find(x=>x.id===id); if(!it)return;
+  const it=items.find(x=>x.id===id); if(!it||!puedeBorrarFicha(it))return;
   const ing=ingresDe(it);
   modal('¿Borrar este anotado?','Se saca de la lista de esta noche. No se puede deshacer.',
     `<div class="dup"><div class="dupTit">SE VA A BORRAR</div>
@@ -2111,7 +2202,7 @@ function irA(dom, mod){
   document.getElementById('tab-sinNoche').classList.add('hide');
   document.getElementById('nav-bole').classList.toggle('act', dominio==='bole');
   document.getElementById('nav-barra').classList.toggle('act', dominio==='barra');
-  document.getElementById('modoToggle').classList.toggle('hide', !esAdmin());
+  document.getElementById('modoToggle').classList.toggle('hide', !esCargador());
   document.getElementById('mCargar').classList.toggle('act', modo==='cargar');
   document.getElementById('mControlar').classList.toggle('act', modo==='controlar');
   if(secc==='tab-bole')renderBole();
@@ -2121,8 +2212,254 @@ function irA(dom, mod){
 // compatibilidad: viejas llamadas a tab('carga'/'bole')
 function tab(t){ irA('bole', t==='carga'?'cargar':'controlar'); }
 
+/* ================= PANEL DE SOCIOS DEL DÍA (SOLO TITULARES) ================= */
+let usuariosCache=[];
+function appUrlLimpia(){ return location.origin + location.pathname; }
+async function apiUsuarios(payload, reintento=true){
+  const r=await fetch(API+'/functions/v1/gestionar-usuarios',{
+    method:'POST',
+    headers:{apikey:KEY, Authorization:'Bearer '+(ses&&ses.access_token), 'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+  if(r.status===401&&reintento&&ses&&ses.refresh_token){
+    if(await refrescarToken())return apiUsuarios(payload,false);
+    cerrarUsuarios(); cerrarSesion(); throw new Error('Sesión vencida, volvé a entrar.');
+  }
+  const txt=await r.text();
+  let d={}; try{d=txt?JSON.parse(txt):{};}catch(_){}
+  if(!r.ok){
+    const err=new Error(d.error||d.message||'No se pudo completar la acción.');
+    err.data=d; err.status=r.status;
+    throw err;
+  }
+  return d;
+}
+function abrirUsuarios(){
+  if(!esTitular())return;
+  document.getElementById('usuarios').classList.add('show');
+  document.getElementById('usuarios').scrollTop=0;
+  cargarUsuarios();
+}
+function cerrarUsuarios(){ document.getElementById('usuarios').classList.remove('show'); }
+function fechaHoraCorta(t){
+  if(!t)return '';
+  try{ return new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(_){ return ''; }
+}
+async function cargarUsuarios(){
+  const box=document.getElementById('uLista');
+  box.innerHTML='<div class="cargando">Cargando usuarios…</div>';
+  try{
+    const d=await apiUsuarios({action:'listar'});
+    usuariosCache=d.invitados||[];
+    renderUsuarios(d.titulares||[]);
+  }catch(e){
+    box.innerHTML=`<div class="repWarn">${ICO.alerta} ${esc(e.message)}</div>`;
+  }
+}
+function renderUsuarios(titulares){
+  const activos=usuariosCache.filter(u=>u.activo);
+  const inactivos=usuariosCache.filter(u=>!u.activo);
+  const cardU=u=>{
+    const est=u.activo?'<span class="uBadge on">ACTIVO</span>':'<span class="uBadge off">INHABILITADO</span>';
+    const clave=(u.activo&&u.pendiente_clave)?'<span class="uBadge pend">Falta crear clave</span>':'';
+    const auto=(u.activo&&u.auto_inhabilitar)?'<span class="uBadge auto">Auto-baja al cierre</span>':'';
+    const ult=u.ultimo_ingreso?`Último ingreso: ${fechaHoraCorta(u.ultimo_ingreso)}`:'Todavía no ingresó';
+    const baja=(!u.activo&&u.deshabilitado_en)?` · inhabilitado ${fechaHoraCorta(u.deshabilitado_en)}`:'';
+    const btns=u.activo
+      ? `<button type="button" class="uBtn" onclick="regenerarLinkUsuario('${u.id}')">${ICO.llave} Nuevo link de clave</button>
+         <button type="button" class="uBtn dan" onclick="confirmarEstadoUsuario('${u.id}',false)">Inhabilitar</button>`
+      : `<button type="button" class="uBtn pri" onclick="confirmarEstadoUsuario('${u.id}',true)">Rehabilitar para hoy</button>`;
+    return `<div class="uCard${u.activo?'':' off'}">
+      <div class="uTop">
+        <div style="min-width:0"><div class="nombre">${esc(u.nombre)}</div><div class="uEmail">${esc(u.email)}</div></div>
+      </div>
+      <div class="uBadges">${est}${clave}${auto}</div>
+      <div class="uMeta">Alta por ${esc(u.creado_por||'Socio')} · ${ult}${baja}</div>
+      <div class="uRowBtns">${btns}</div>
+    </div>`;
+  };
+  let h=`<div class="repSec">Activos ahora (${activos.length})</div>`;
+  h+=activos.length ? activos.map(cardU).join('') : '<div class="repNo"><span style="color:var(--dim)">No hay socios del día activos.</span></div>';
+  if(inactivos.length){
+    h+=`<div class="repSec">Inhabilitados · listos para futuros eventos (${inactivos.length})</div>`+inactivos.map(cardU).join('');
+  }
+  document.getElementById('uLista').innerHTML=h;
+  if(titulares&&titulares.length){
+    document.getElementById('uTitulares').innerHTML=`<div class="repSec">Socios titulares con permiso de gestión</div>
+      <div class="repNo"><span>${titulares.map(t=>esc(t.nombre)).join(' · ')}</span><small>fijos</small></div>`;
+  }
+}
+async function crearUsuario(ev){
+  ev.preventDefault();
+  const nombre=document.getElementById('uNombre').value.trim();
+  const email=document.getElementById('uEmail').value.trim().toLowerCase();
+  const auto_inhabilitar=document.getElementById('uAuto').checked;
+  const btn=document.getElementById('uBtnCrear');
+  btn.disabled=true; const txt=btn.textContent; btn.textContent='CREANDO…';
+  try{
+    const d=await apiUsuarios({action:'crear',nombre,email,auto_inhabilitar,app_url:appUrlLimpia()});
+    document.getElementById('uNombre').value='';
+    document.getElementById('uEmail').value='';
+    await cargarUsuarios();
+    mostrarLinkActivacion(d.nombre, d.email, d.link_activacion, true);
+  }catch(e){
+    if(e.data && e.data.code==='YA_EXISTE_INHABILITADO' && e.data.user_id){
+      modal('Ese correo ya existía', `${e.data.nombre} ya estuvo habilitado antes y hoy figura inhabilitado.`, '', [
+        {txt:'Rehabilitarlo ahora',tipo:'pri',fn:()=>cambiarEstadoUsuario(e.data.user_id,true,auto_inhabilitar,true)},
+        {txt:'Cancelar',tipo:'gho'}
+      ]);
+    }else{
+      alert(e.message);
+    }
+  }finally{ btn.disabled=false; btn.textContent=txt; }
+}
+function textoWhatsappInvitacion(nombre, email, link){
+  return `Hola ${nombre}, ya tenés habilitado el acceso a la boletería de FENDY.\n\nAbrí este link para crear tu propia contraseña y entrar:\n${link}\n\nTu correo de ingreso es: ${email}`;
+}
+function mostrarLinkActivacion(nombre, email, link, esAlta){
+  const msg=textoWhatsappInvitacion(nombre, email, link);
+  const wa='https://wa.me/?text='+encodeURIComponent(msg);
+  const body=`<div class="aviso" style="margin-top:0">Mandale este link a <b>${esc(nombre)}</b> por WhatsApp. Al abrirlo elige su propia contraseña y entra directo. Es de un solo uso.</div>
+    <div class="uLinkBox">${esc(link)}</div>`;
+  modal(esAlta?'Acceso creado ✓':'Link de contraseña listo ✓', email, body, [
+    {txt:ICO.enviar+' Enviar por WhatsApp',tipo:'pri',mantener:true,accion:()=>{
+      const a=document.createElement('a'); a.href=wa; a.target='_blank'; a.rel='noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    }},
+    {txt:ICO.copiar+' Copiar mensaje con link',tipo:'sec',mantener:true,accion:async()=>{
+      try{ await navigator.clipboard.writeText(msg); aviso('Copiado ✓','ok'); }
+      catch(_){
+        const ta=document.createElement('textarea'); ta.value=msg; document.body.appendChild(ta);
+        ta.select(); try{document.execCommand('copy'); aviso('Copiado ✓','ok');}catch(__){alert(link);} ta.remove();
+      }
+    }},
+    {txt:'Listo',tipo:'gho'}
+  ]);
+}
+function confirmarEstadoUsuario(id, nuevoActivo){
+  const u=usuariosCache.find(x=>x.id===id); if(!u)return;
+  if(!nuevoActivo){
+    modal(`¿Inhabilitar a ${u.nombre}?`, u.email,
+      '<div class="ayuda" style="margin-top:0">Se corta su acceso de inmediato (aunque tenga la app abierta). Sus cargas de hoy y su historial quedan intactos y podés volver a habilitarlo cuando hagan otro evento juntos.</div>',
+      [{txt:'Sí, inhabilitar ahora',tipo:'dan',fn:()=>cambiarEstadoUsuario(id,false)},
+       {txt:'Cancelar',tipo:'gho'}]);
+  }else{
+    modal(`¿Rehabilitar a ${u.nombre}?`, u.email,
+      `<label class="uCheck" style="margin-top:0"><input type="checkbox" id="uRehabAuto" checked><span>Inhabilitar automáticamente cuando cierre la noche (07:00)</span></label>
+       <div class="ayuda">Puede entrar con la misma contraseña que ya había creado. Si no la recuerda, enseguida le podés mandar un link nuevo.</div>`,
+      [{txt:'Rehabilitar ahora',tipo:'pri',fn:()=>{
+          const auto=document.getElementById('uRehabAuto')?.checked!==false;
+          cambiarEstadoUsuario(id,true,auto,true);
+        }},
+       {txt:'Cancelar',tipo:'gho'}]);
+  }
+}
+async function cambiarEstadoUsuario(id, nuevoActivo, autoInhab, ofrecerLink){
+  aviso(nuevoActivo?'Habilitando…':'Inhabilitando…','ok');
+  try{
+    const payload={action:'cambiar_estado',user_id:id,activo:nuevoActivo};
+    if(typeof autoInhab==='boolean')payload.auto_inhabilitar=autoInhab;
+    await apiUsuarios(payload);
+    await cargarUsuarios();
+    aviso(nuevoActivo?'Acceso habilitado ✓':'Acceso inhabilitado ✓','ok');
+    if(nuevoActivo && ofrecerLink){
+      const u=usuariosCache.find(x=>x.id===id);
+      if(u){
+        modal(`${u.nombre} ya está activo ✓`, u.email,
+          `<div class="ayuda" style="margin-top:0">${u.pendiente_clave?'Todavía no había creado su contraseña. Conviene mandarle el link ahora.':'Ya puede entrar con su clave anterior, o podés mandarle un link nuevo por si se la olvidó.'}</div>`,
+          [{txt:ICO.llave+' Generar y enviar link de clave',tipo:'pri',fn:()=>regenerarLinkUsuario(id)},
+           {txt:'Listo, ya tiene su clave',tipo:'gho'}]);
+      }
+    }
+  }catch(e){ aviso(''); alert(e.message); }
+}
+async function regenerarLinkUsuario(id){
+  aviso('Generando link…','ok');
+  try{
+    const d=await apiUsuarios({action:'nuevo_link',user_id:id,app_url:appUrlLimpia()});
+    aviso('');
+    mostrarLinkActivacion(d.nombre, d.email, d.link_activacion, false);
+  }catch(e){ aviso(''); alert(e.message); }
+}
+
+/* ================= ACTIVACIÓN: INVITADO CREA SU CONTRASEÑA ================= */
+let activacionPendiente=null;
+function errActivar(m){ document.getElementById('actErr').innerHTML=m?`<div class="loginErr">${esc(m)}</div>`:''; }
+function revisarActivacionEnUrl(){
+  const raw=(location.hash||'').replace(/^#/,'');
+  if(!raw || !raw.includes('activar='))return false;
+  const p=new URLSearchParams(raw);
+  const tokenHash=p.get('activar');
+  if(!tokenHash)return false;
+  const email=p.get('email')||'';
+  const nombre=p.get('nombre')||'';
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
+  activacionPendiente={tokenHash, email, nombre, sesTemp:null};
+  const logoSrc=document.querySelector('#login .loginLogo img')?.src;
+  if(logoSrc)document.getElementById('actLogo').src=logoSrc;
+  document.getElementById('actSaludo').innerHTML=nombre
+    ? `Hola <b>${esc(nombre)}</b>. Elegí tu contraseña personal para ingresar a la boletería de FENDY.`
+    : `Elegí tu contraseña personal para ingresar a la boletería de FENDY.`;
+  document.getElementById('actEmail').value=email;
+  document.getElementById('actEmail').classList.toggle('hide',!email);
+  document.getElementById('login').classList.add('hide');
+  document.getElementById('activar').classList.remove('hide');
+  errActivar('');
+  return true;
+}
+function cancelarActivacion(){
+  activacionPendiente=null;
+  document.getElementById('activar').classList.add('hide');
+  if(ses&&ses.access_token)arrancar(); else document.getElementById('login').classList.remove('hide');
+}
+async function completarActivacion(ev){
+  ev.preventDefault();
+  if(!activacionPendiente)return;
+  const p1=document.getElementById('actPass1').value;
+  const p2=document.getElementById('actPass2').value;
+  if(p1.length<6)return errActivar('La contraseña debe tener al menos 6 caracteres.');
+  if(p1!==p2)return errActivar('Las contraseñas no coinciden.');
+  const btn=document.getElementById('actBtn');
+  btn.disabled=true; btn.textContent='ACTIVANDO…'; errActivar('');
+  try{
+    let sTemp=activacionPendiente.sesTemp;
+    if(!sTemp){
+      const r=await fetch(API+'/auth/v1/verify',{
+        method:'POST',
+        headers:{apikey:KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({type:'recovery',token_hash:activacionPendiente.tokenHash})
+      });
+      const d=await r.json();
+      if(!r.ok||!d.access_token){
+        throw new Error('Este link ya se usó, venció o tu acceso está inhabilitado. Pedile a un socio un link nuevo.');
+      }
+      sTemp={access_token:d.access_token,refresh_token:d.refresh_token,email:(d.user&&d.user.email)||activacionPendiente.email};
+      activacionPendiente.sesTemp=sTemp;
+    }
+    const r2=await fetch(API+'/auth/v1/user',{
+      method:'PUT',
+      headers:{apikey:KEY,Authorization:'Bearer '+sTemp.access_token,'Content-Type':'application/json'},
+      body:JSON.stringify({password:p1})
+    });
+    const d2=await r2.json();
+    if(!r2.ok)throw new Error(d2.msg||d2.message||d2.error_description||'No pudimos guardar la contraseña.');
+    ses=sTemp;
+    localStorage.setItem(KS,JSON.stringify(ses));
+    document.getElementById('actPass1').value='';
+    document.getElementById('actPass2').value='';
+    activacionPendiente=null;
+    document.getElementById('activar').classList.add('hide');
+    await arrancar();
+    aviso('Contraseña creada · ¡Bienvenido! ✓','ok');
+  }catch(e){
+    errActivar(e.message);
+  }finally{ btn.disabled=false; btn.textContent='CREAR CONTRASEÑA Y ENTRAR'; }
+}
+
 /* ---------- arranque + sincronización ---------- */
-if(ses&&ses.access_token)arrancar(); else document.getElementById('login').classList.remove('hide');
+if(!revisarActivacionEnUrl()){
+  if(ses&&ses.access_token)arrancar(); else document.getElementById('login').classList.remove('hide');
+}
 setInterval(()=>{ if(yo)tick(); },4000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&yo)tick(); });
 </script>
