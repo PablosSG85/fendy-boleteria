@@ -108,6 +108,11 @@
   .modalTit{font-size:19px; font-weight:800; margin-bottom:4px;}
   .modalSub{font-size:14px; color:var(--dim); margin-bottom:12px;}
   .modalBtns{display:flex; flex-direction:column; gap:8px; margin-top:16px;}
+  .userList{display:grid;gap:8px;margin-top:12px;}
+  .userRow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+  .userInfo{min-width:0;}.userInfo strong,.userInfo small{display:block;overflow-wrap:anywhere;}.userInfo small{color:var(--dim);font-size:12px;margin-top:2px;}
+  .userState{font-size:11px;font-weight:800;color:var(--free);}
+  .userAction{border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:9px;padding:8px 10px;font-weight:700;cursor:pointer;white-space:nowrap;}
   .mBtn{border:none; border-radius:12px; font-size:16px; font-weight:800; padding:14px; cursor:pointer;}
   .mBtn.pri{background:var(--accent); color:#fff;}
   .mBtn.sec{background:var(--card2); color:var(--txt); border:1px solid var(--line);}
@@ -629,7 +634,7 @@ async function api(ruta,opt={},reintento=true){
   const cuerpo=await r.text();
   if(!r.ok){
     let m='Error de conexión';
-    try{const j=JSON.parse(cuerpo); m=j.message||j.error_description||j.msg||m;}catch(e){}
+    try{const j=JSON.parse(cuerpo); m=j.message||j.error||j.error_description||j.msg||m;}catch(e){}
     throw new Error(m);
   }
   if(!cuerpo)return null;                 // 201/204 sin contenido
@@ -674,6 +679,7 @@ function menu(){
     if(evento)b.push({txt:ICO.grafico+' Reporte / cerrar noche',tipo:'sec',fn:verReporte});
     b.push({txt:ICO.archivo+' Noches anteriores',tipo:'sec',fn:verHistorico});
     b.push({txt:ICO.grafico+' Exportar datos (Excel)',tipo:'sec',fn:exportarDatos});
+    b.push({txt:'♙ Administrar usuarios',tipo:'sec',fn:gestionarUsuarios});
   }
   b.push({txt:'⏻ Cerrar sesión',tipo:'sec',fn:salir});
   b.push({txt:'Cerrar',tipo:'gho'});
@@ -800,6 +806,52 @@ function pedirNuevaClave(){
           cerrarModal(); aviso('Contraseña actualizada','ok');
         }catch(e){alert(e.message);}
       }},{txt:'Cancelar',tipo:'gho'}]);
+}
+async function gestionarUsuarios(){
+  if(!esAdmin())return;
+  modal('Administrar usuarios','Solo los administradores pueden ver y gestionar estas cuentas.','<div class="cargando">Cargando usuarios…</div>',[
+    {txt:'+ Agregar usuario',tipo:'pri',fn:agregarUsuario},{txt:'Cerrar',tipo:'gho'}]);
+  try{
+    const data=await api('/functions/v1/manage-users',{method:'POST',body:JSON.stringify({action:'list'})});
+    const body=data.users.length?`<div class="userList">${data.users.map(u=>`
+      <div class="userRow"><div class="userInfo"><strong>${esc(u.nombre||'Sin nombre')}</strong><small>${esc(u.email||'Sin correo')} · ${esc(u.rol||'sin rol')}</small>
+      <span class="userState">ACTIVO</span></div>
+      ${u.id===miId()?'<span class="ayuda">Tu cuenta</span>':`<button class="userAction" data-user-id="${esc(u.id)}" data-user-name="${esc(u.nombre||u.email||'este usuario')}">Eliminar</button>`}</div>`).join('')}</div>`:'<div class="ayuda">Todavía no hay usuarios cargados.</div>';
+    const list=document.getElementById('modalBody'); list.innerHTML=body;
+    list.querySelectorAll('[data-user-id]').forEach(btn=>btn.addEventListener('click',()=>eliminarUsuario(btn.dataset.userId,btn.dataset.userName)));
+  }catch(e){
+    document.getElementById('modalBody').innerHTML=`<div class="loginErr">No se pudieron cargar los usuarios: ${esc(e.message)}</div>`;
+  }
+}
+function agregarUsuario(){
+  if(!esAdmin())return;
+  modal('Agregar usuario','Se crea la cuenta y se asigna su rol. Compartí la contraseña inicial por privado y pedile que la cambie al entrar.',
+    `<label>Nombre</label><input type="text" id="uNombre" autocomplete="off" maxlength="80">
+     <label>Correo</label><input type="email" id="uEmail" autocomplete="off" maxlength="254">
+     <label>Contraseña inicial</label><input type="password" id="uPassword" autocomplete="new-password" minlength="8">
+     <label>Rol</label><select id="uRol" style="width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--txt);font-size:16px;padding:13px 14px;font-family:inherit"><option value="boleteria">Boletería</option><option value="barra">Barra</option><option value="admin">Administrador</option></select>
+     <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0"><input type="checkbox" id="uMultipuesto"> Puede elegir entre boletería y barra</label>
+     <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0"><input type="checkbox" id="uMultibarra"> Atribuye consumos a la barra elegida</label>`,[
+      {txt:'Crear cuenta',tipo:'pri',mantener:true,accion:async()=>{
+        if(!esAdmin())return;
+        const nombre=document.getElementById('uNombre').value.trim(),email=document.getElementById('uEmail').value.trim().toLowerCase(),password=document.getElementById('uPassword').value;
+        if(nombre.length<2)return alert('Ingresá el nombre.');
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert('Ingresá un correo válido.');
+        if(password.length<8)return alert('La contraseña inicial debe tener al menos 8 caracteres.');
+        const btn=[...document.querySelectorAll('#modalBtns button')].find(x=>x.textContent.includes('Crear cuenta')); if(btn){btn.disabled=true;btn.textContent='Creando…';}
+        try{
+          await api('/functions/v1/manage-users',{method:'POST',body:JSON.stringify({action:'create',nombre,email,password,rol:document.getElementById('uRol').value,multipuesto:document.getElementById('uMultipuesto').checked,multibarra:document.getElementById('uMultibarra').checked})});
+          aviso('Usuario creado','ok'); await gestionarUsuarios();
+        }catch(e){if(btn){btn.disabled=false;btn.textContent='Crear cuenta';}alert('No se pudo crear el usuario: '+e.message);}
+      }},{txt:'Volver',tipo:'gho',fn:gestionarUsuarios}]);
+}
+async function eliminarUsuario(id,nombre){
+  if(!esAdmin()||id===miId())return;
+  if(!confirm(`¿Eliminar la cuenta de ${nombre}? No podrá volver a iniciar sesión. Una sesión ya abierta podría conservar acceso hasta que venza su token.`))return;
+  try{
+    await api('/functions/v1/manage-users',{method:'POST',body:JSON.stringify({action:'delete',user_id:id})});
+    await gestionarUsuarios(); aviso('Cuenta eliminada','ok');
+  }catch(e){alert('No se pudo actualizar el usuario: '+e.message);}
 }
 function hoyISO(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // Abrir la noche (Pablo, 10/11/2026): el cierre es automático a las 7 de la mañana, la apertura es a mano.
@@ -1905,7 +1957,7 @@ async function arrancar(){
     if(!uid)throw new Error('No pudimos leer tu sesión. Volvé a entrar.');
     // ¡filtrar por MI id! los admin pueden ver todos los perfiles,
     // y sin este filtro la app tomaba el de otra persona.
-    const perf=await api('/rest/v1/perfiles?select=nombre,rol,multibarra&id=eq.'+uid);
+    const perf=await api('/rest/v1/perfiles?select=nombre,rol,multibarra,multipuesto&id=eq.'+uid);
     if(!perf.length)throw new Error('Tu cuenta no tiene perfil asignado.');
     yo=perf[0];
     document.getElementById('login').classList.add('hide');
