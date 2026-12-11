@@ -389,6 +389,11 @@
   .loginSep{display:flex; align-items:center; gap:10px; margin:16px 0 4px; color:var(--dim); font-size:12px; letter-spacing:.4px;}
   .loginSep::before,.loginSep::after{content:''; flex:1; height:1px; background:var(--line);}
   .loginHint{text-align:center; font-size:12px; color:var(--dim); margin-top:14px; line-height:1.45;}
+  .anCard{background:#18131a; border:1px solid rgba(179,84,106,.35); border-radius:14px; padding:11px 13px; margin-bottom:8px; opacity:.78;}
+  .anTag{display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.5px; border-radius:999px; padding:2px 8px; background:#241318; color:#D9A3AF; border:1px solid rgba(179,84,106,.5);}
+  .anToggle{width:100%; margin:14px 0 8px; background:var(--card2); border:1px dashed rgba(179,84,106,.45); color:#D9A3AF; font-size:13px; font-weight:650; padding:10px 12px; border-radius:12px; cursor:pointer; text-align:center;}
+  .chipMotivo{border:1px solid var(--line); background:var(--card2); color:var(--txt); border-radius:999px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer;}
+  .chipMotivo.sel{border-color:var(--oro); color:var(--oroClaro); background:#241e12;}
 </style>
 </head>
 <body>
@@ -640,7 +645,8 @@ const API='https://duqrcrabazpixdkltpbd.supabase.co';
 const KEY='sb_publishable_jqsitKb6yi7GBuqXOwPy_w_DEmtw-3w';
 const KS='fendy_bol_sesion';
 
-let ses=null, yo=null, evento=null, items=[], sincronizando=false;
+let ses=null, yo=null, evento=null, items=[], itemsAnulados=[], consumosAnulados=[], verAnuladosBole=false, verAnuladosBarra=false, sincronizando=false;
+const horaCorta=t=>{try{return t?new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';}catch(_){return '';}};
 try{ses=JSON.parse(localStorage.getItem(KS)||'null');}catch(e){}
 const esAdmin=()=>!!yo&&yo.rol==='admin';
 const esSocioDia=()=>!!yo&&yo.rol==='socio_dia';
@@ -881,7 +887,8 @@ async function entrar(ev){
 }
 function errLogin(m){document.getElementById('lErr').innerHTML=m?`<div class="loginErr">${esc(m)}</div>`:'';}
 function cerrarSesion(){
-  ses=null; yo=null; localStorage.removeItem(KS);
+  ses=null; yo=null; items=[]; consumos=[]; itemsAnulados=[]; consumosAnulados=[]; verAnuladosBole=false; verAnuladosBarra=false;
+  localStorage.removeItem(KS);
   document.getElementById('login').classList.remove('hide');
 }
 function salir(){
@@ -987,22 +994,51 @@ async function generarExport(){
   const ids=chk.map(c=>c.value), fmap={}; chk.forEach(c=>fmap[c.value]=c.dataset.fecha);
   aviso('Generando Excel…','ok');
   try{
-    const cols='nombre,grupo,autoriza,nota,free,sinrec,ext,pago,precio,i_free,i_sinrec,i_ext,i_pago,creado_en,evento_id';
-    const data=await api(`/rest/v1/anotados?select=${cols}&evento_id=in.(${ids.join(',')})&order=evento_id,autoriza,nombre`);
-    const nn=x=>Number(x)||0, hora=t=>{try{return new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(_){return '';}};
-    const det=[]; const socio={}; const noche={};
-    data.forEach(a=>{
-      const nf=fmap[a.evento_id]||'', ta=nn(a.free)+nn(a.sinrec)+nn(a.ext)+nn(a.pago),
+    const idList=ids.join(',');
+    const colsAn='nombre,grupo,autoriza,nota,free,sinrec,ext,pago,precio,i_free,i_sinrec,i_ext,i_pago,creado_en,ingreso_at,anulado,anulado_por,anulado_at,motivo_anulacion,evento_id';
+    const colsCo='nombre,tipo,precio,autoriza,entregado,entregado_por,entregado_at,cambio,extendido,creado_en,anulado,anulado_por,anulado_at,motivo_anulacion,evento_id';
+    const [dataAn, dataCo, dataAud]=await Promise.all([
+      api(`/rest/v1/anotados?select=${colsAn}&evento_id=in.(${idList})&order=evento_id,autoriza,nombre`),
+      api(`/rest/v1/consumos?select=${colsCo}&evento_id=in.(${idList})&order=evento_id,creado_en.asc`),
+      api(`/rest/v1/audit_log?select=tabla,registro_id,evento_id,accion,cambios,quien,cuando&evento_id=in.(${idList})&order=cuando.asc`)
+    ]);
+    const nn=x=>Number(x)||0, horaFmt=t=>{try{return t?new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';}catch(_){return '';}};
+    const det=[], socio={}, noche={}, barraRows=[], anuladosRows=[], audRows=[];
+    const fmtCambios=c=>{
+      if(!c||typeof c!=='object')return '';
+      if(c.nombre||c.tipo)return `${c.nombre||''}${c.tipo?' · '+c.tipo:''}`.trim();
+      return Object.entries(c).slice(0,5).map(([k,v])=>v&&typeof v==='object'&&('antes' in v||'despues' in v)?`${k}: ${v.antes??'—'} → ${v.despues??'—'}`:`${k}: ${v}`).join(' | ');
+    };
+    (dataAn||[]).forEach(a=>{
+      const nf=fmap[a.evento_id]||'';
+      if(a.anulado){
+        const detA=[a.free?`FREE ×${a.free}`:'',a.sinrec?`S/REC ×${a.sinrec}`:'',a.ext?`EXT ×${a.ext}`:'',a.pago?`PAGA ×${a.pago}`:''].filter(Boolean).join(', ');
+        anuladosRows.push([nf,'Boletería',a.nombre||'',detA,a.autoriza||'',a.anulado_por||'',a.motivo_anulacion||'',horaFmt(a.anulado_at)]);
+        return;
+      }
+      const ta=nn(a.free)+nn(a.sinrec)+nn(a.ext)+nn(a.pago),
             te=nn(a.i_free)+nn(a.i_sinrec)+nn(a.i_ext)+nn(a.i_pago), rec=nn(a.i_pago)*nn(a.precio);
       det.push([nf,a.nombre||'',a.grupo||'',a.autoriza||'',nn(a.free),nn(a.i_free),nn(a.sinrec),nn(a.i_sinrec),
-        nn(a.ext),nn(a.i_ext),nn(a.pago),nn(a.i_pago),nn(a.precio),ta,te,ta-te,rec,hora(a.creado_en)]);
+        nn(a.ext),nn(a.i_ext),nn(a.pago),nn(a.i_pago),nn(a.precio),ta,te,ta-te,rec,horaFmt(a.ingreso_at),horaFmt(a.creado_en)]);
       const ks=nf+'||'+(a.autoriza||'—'); const s=socio[ks]||(socio[ks]={nf,so:a.autoriza||'—',f:0,a:0,e:0,fr:0,r:0});
       s.f++; s.a+=ta; s.e+=te; s.fr+=nn(a.i_free); s.r+=rec;
       const d=noche[nf]||(noche[nf]={f:0,a:0,e:0,r:0}); d.f++; d.a+=ta; d.e+=te; d.r+=rec;
     });
+    (dataCo||[]).forEach(c=>{
+      const nf=fmap[c.evento_id]||'';
+      if(c.anulado){
+        anuladosRows.push([nf,'Barra',c.nombre||'',`${c.tipo||''}${c.precio?' · $'+nn(c.precio).toLocaleString('es-AR'):''}`,c.autoriza||'',c.anulado_por||'',c.motivo_anulacion||'',horaFmt(c.anulado_at)]);
+        return;
+      }
+      const extra=[c.cambio?'Upgrade de '+c.cambio:'',c.extendido?'QR extendido':''].filter(Boolean).join(' · ');
+      barraRows.push([nf,c.nombre||'',c.tipo||'',nn(c.precio),c.autoriza||'',c.entregado?'Entregado':'Pendiente',c.entregado_por||'',horaFmt(c.entregado_at),extra,horaFmt(c.creado_en)]);
+    });
+    (dataAud||[]).forEach(ev=>{
+      audRows.push([horaFmt(ev.cuando),fmap[ev.evento_id]||'',ev.tabla||'',ev.accion||'',ev.quien||'',fmtCambios(ev.cambios)]);
+    });
     const hojas=[
       {name:'Detalle', money:new Set([12,16]),
-       headers:['Noche','Nombre','Grupo / Mesa','Socio','Free anot.','Free entró','S/Rec anot.','S/Rec entró','Ext anot.','Ext entró','Pagan anot.','Pagan entró','Precio','Total anotados','Total entraron','No vinieron','Recaudado','Cargado'],
+       headers:['Noche','Nombre','Grupo / Mesa','Socio','Free anot.','Free entró','S/Rec anot.','S/Rec entró','Ext anot.','Ext entró','Pagan anot.','Pagan entró','Precio','Total anotados','Total entraron','No vinieron','Recaudado','Ingresó','Cargado'],
        rows:det},
       {name:'Por socio', money:new Set([6]),
        headers:['Noche','Socio','Fichas','Anotados','Entraron','Free entró','Recaudado'],
@@ -1010,6 +1046,15 @@ async function generarExport(){
       {name:'Resumen por noche', money:new Set([6]),
        headers:['Noche','Fichas','Personas anotadas','Entraron','No vinieron','% asist.','Recaudado en puerta'],
        rows:Object.entries(noche).map(([nf,d])=>[nf,d.f,d.a,d.e,d.a-d.e,(d.a?Math.round(100*d.e/d.a):0)+'%',d.r])},
+      {name:'Barra', money:new Set([3]),
+       headers:['Noche','Persona','Artículo','Precio','Autorizó','Estado','Entregado por','Entregado','Detalle','Cargado'],
+       rows:barraRows},
+      {name:'Anulados',
+       headers:['Noche','Módulo','Persona','Detalle','Autorizó','Anulado por','Motivo','Anulado el'],
+       rows:anuladosRows},
+      {name:'Auditoría',
+       headers:['Fecha/Hora','Noche','Tabla','Acción','Quién','Detalle'],
+       rows:audRows},
     ];
     const blob=construirXlsx(hojas);
     const url=URL.createObjectURL(blob), a=document.createElement('a');
@@ -1090,6 +1135,39 @@ function modal(tit,sub,body,botones){
   document.getElementById('modal').classList.remove('hide');
 }
 function cerrarModal(){document.getElementById('modal').classList.add('hide');}
+function elegirChipMotivo(btn, val){
+  const inp=document.getElementById('mMotivo'); if(!inp)return;
+  inp.value=val;
+  document.querySelectorAll('#mMotivoChips .chipMotivo').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+  inp.focus();
+}
+function pedirMotivoAnulacion(tit, sub, extraHtml, txtConfirmar, onConfirm){
+  const body=`${extraHtml||''}
+    <label style="margin-top:10px">Motivo de anulación (obligatorio)</label>
+    <div class="chips" id="mMotivoChips" style="margin-bottom:8px">
+      <button type="button" class="chipMotivo" onclick="elegirChipMotivo(this,'Error de carga')">Error de carga</button>
+      <button type="button" class="chipMotivo" onclick="elegirChipMotivo(this,'Duplicado')">Duplicado</button>
+      <button type="button" class="chipMotivo" onclick="elegirChipMotivo(this,'Canceló')">Canceló</button>
+    </div>
+    <input type="text" id="mMotivo" placeholder="Escribí el motivo…" maxlength="160" autocomplete="off">
+    <div id="mMotivoErr"></div>`;
+  modal(tit, sub, body, [
+    {txt:txtConfirmar||'Sí, anular', tipo:'dan', mantener:true, accion:async()=>{
+      const inp=document.getElementById('mMotivo');
+      const motivo=(inp?inp.value:'').trim();
+      if(!motivo){
+        const err=document.getElementById('mMotivoErr');
+        if(err)err.innerHTML='<div class="loginErr">Escribí o elegí un motivo para anular.</div>';
+        inp&&inp.focus();
+        return;
+      }
+      cerrarModal();
+      await onConfirm(motivo);
+    }},
+    {txt:'Cancelar', tipo:'gho'}
+  ]);
+}
 
 /* ---------- reporte de cierre ---------- */
 let repActual=null;
@@ -1531,10 +1609,20 @@ async function sincronizar(){
   sincronizando=true;
   try{
     const veBebidas = esCargador()||yo.rol==='barra';
-    const tareas=[api(`/rest/v1/anotados?evento_id=eq.${evento.id}&select=*&order=creado_en.desc`)];
-    if(veBebidas)tareas.push(api(`/rest/v1/consumos?evento_id=eq.${evento.id}&select=*&order=creado_en.desc`));
+    const soloAct = esAdmin() ? '' : '&anulado=eq.false';
+    const tareas=[api(`/rest/v1/anotados?evento_id=eq.${evento.id}${soloAct}&select=*&order=creado_en.desc`)];
+    if(veBebidas)tareas.push(api(`/rest/v1/consumos?evento_id=eq.${evento.id}${soloAct}&select=*&order=creado_en.desc`));
     const res=await Promise.all(tareas);
-    items=res[0]; if(veBebidas)consumos=res[1]||[];
+    const allAn=res[0]||[];
+    items=allAn.filter(x=>!x.anulado);
+    itemsAnulados=allAn.filter(x=>x.anulado);
+    if(veBebidas){
+      const allCo=res[1]||[];
+      consumos=allCo.filter(x=>!x.anulado);
+      consumosAnulados=allCo.filter(x=>x.anulado);
+    }else{
+      consumosAnulados=[];
+    }
     aviso('');
     renderCarga(); renderBole();
     if(veBebidas){ renderBarra(); renderBarraCarga(); llenarDatalist(); }
@@ -1803,7 +1891,7 @@ function renderBarraCarga(){
   const por={};
   consumos.forEach(c=>{ (por[c.nombre]=por[c.nombre]||[]).push(c); });
   const nombres=Object.keys(por).sort((a,b)=>new Date(por[b][0].creado_en||0)-new Date(por[a][0].creado_en||0));
-  el.innerHTML=nombres.map(n=>{
+  let h=nombres.map(n=>{
     const list=por[n], pend=list.filter(c=>!c.entregado).length;
     const quienes=[...new Set(list.map(c=>c.autoriza).filter(Boolean))].join(' y ');
     const chips=list.slice(0,4).map(c=>{const col=colorTipo(c.tipo);
@@ -1815,19 +1903,34 @@ function renderBarraCarga(){
         <div class="chips" style="margin-top:7px">${chips}</div></div>
       <div class="histFlecha">›</div></div>`;
   }).join('')||'<div class="cargando">Todavía no hay consumos cargados esta noche.</div>';
+  if(esAdmin()&&consumosAnulados.length){
+    h+=`<button type="button" class="anToggle" onclick="verAnuladosBarra=!verAnuladosBarra;renderBarraCarga()">${verAnuladosBarra?'Ocultar':'Ver'} consumos anulados (${consumosAnulados.length})</button>`;
+    if(verAnuladosBarra){
+      h+=consumosAnulados.map(c=>`<div class="anCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div class="nombre" style="font-size:15px">${esc(c.nombre)}</div>
+          <span class="anTag">ANULADO</span>
+        </div>
+        <div class="meta">${esc(c.tipo)}${c.precio?' · '+money(c.precio):' · sin cargo'} · cargó ${esc(c.autoriza||'—')}</div>
+        <div class="meta" style="color:#D9A3AF">Anuló ${esc(c.anulado_por||'Admin')}${c.anulado_at?' · '+horaCorta(c.anulado_at):''} — ${esc(c.motivo_anulacion||'Sin motivo')}</div>
+      </div>`).join('');
+    }
+  }
+  el.innerHTML=h;
 }
 function abrirCargaPersona(n){
   const list=consumos.filter(c=>c.nombre===n);
   if(!list.length)return;
   const body=list.map(c=>{const col=colorTipo(c.tipo);
     const det=c.cambio?('upgrade de '+esc(c.cambio)):(c.precio?money(c.precio):'sin cargo');
+    const entTxt=c.entregado?` · entregado (${esc(c.entregado_por||'')}${c.entregado_at?' '+horaCorta(c.entregado_at):''})`:' · sin retirar';
     return `<div class="repNo" style="align-items:center">
       <span style="min-width:0"><span class="badge" style="border-color:${col};color:${col};background:${col}18">${esc(c.tipo)}</span>
-        <small style="color:var(--dim)"> ${det} · cargó <b style="color:var(--txt)">${esc(c.autoriza||'—')}</b>${c.entregado?` · entregado (${esc(c.entregado_por||'')})`:' · sin retirar'}</small></span>
+        <small style="color:var(--dim)"> ${det} · cargó <b style="color:var(--txt)">${esc(c.autoriza||'—')}</b>${entTxt}</small></span>
       ${puedeBorrarFicha(c)?`<button class="btnDel" onclick="cerrarModal();borrarConsumo('${c.id}')">✕</button>`:''}</div>`;}).join('');
   const btns=[];
   const borrables=list.filter(c=>puedeBorrarFicha(c));
-  if(borrables.length)btns.push({txt:ICO.tacho+(esAdmin()?' Eliminar todo el pedido ('+borrables.length+')':' Eliminar mis cargas ('+borrables.length+')'),tipo:'dan',fn:()=>borrarPedido(n)});
+  if(borrables.length)btns.push({txt:ICO.tacho+(esAdmin()?' Anular todo el pedido ('+borrables.length+')':' Anular mis cargas ('+borrables.length+')'),tipo:'dan',fn:()=>borrarPedido(n)});
   btns.push({txt:'Cerrar',tipo:'gho'});
   // la lista scrollea adentro: con un pedido largo los botones quedan igual a la vista
   modal(n, list.length+' consumo'+(list.length!==1?'s':'')+' esta noche',
@@ -1835,14 +1938,12 @@ function abrirCargaPersona(n){
 }
 function borrarConsumo(id){
   const c=consumos.find(x=>x.id===id); if(!c||!puedeBorrarFicha(c))return;
-  modal('¿Borrar este consumo?',c.nombre+' · '+c.tipo,
-    c.entregado?`<div class="aviso">${ICO.alerta} Ese consumo ya figura <b>entregado</b>: si lo borrás sale del reporte de la noche.</div>`:'',
-    [{txt:'Sí, borrar',tipo:'dan',fn:()=>eliminarConsumos([id])},
-     {txt:'Cancelar',tipo:'gho'}]);
+  pedirMotivoAnulacion('¿Anular este consumo?',c.nombre+' · '+c.tipo,
+    c.entregado?`<div class="aviso">${ICO.alerta} Ese consumo ya figura <b>entregado</b>: al anularlo sale del reporte de la noche y queda registrado el motivo.</div>`:'',
+    'Sí, anular', motivo=>eliminarConsumos([id],'',motivo));
 }
-/* Borra de una vez todos los consumos que tiene cargados una persona esta noche.
-   Antes solo se podia de a uno (✕ por renglon): un pedido de 12 eran 12 confirmaciones.
-   Solo admin, igual que el borrado de a uno — la barra no borra, solo entrega. */
+/* Anula de una vez todos los consumos que tiene cargados una persona esta noche.
+   Quedan guardados con anulado=true y motivo en audit_log — nada se borra. */
 function borrarPedido(nom){
   if(!esCargador())return;
   const list=consumos.filter(c=>c.nombre===nom&&puedeBorrarFicha(c));
@@ -1851,41 +1952,29 @@ function borrarPedido(nom){
   const plata=list.reduce((a,c)=>a+(c.precio||0),0);
   const g={}; list.forEach(c=>{ g[c.tipo]=(g[c.tipo]||0)+1; });
   const detalle=Object.entries(g).map(([t,q])=>`<div class="dupIt">${q>1?`<b>${q}×</b> `:''}${esc(t)}</div>`).join('');
-  modal('¿Borrar todo el pedido?', nom+' · '+list.length+' consumo'+(list.length!==1?'s':''),
-    `<div class="dup"><div class="dupTit">SE VA A BORRAR</div>${detalle}
+  pedirMotivoAnulacion('¿Anular todo el pedido?', nom+' · '+list.length+' consumo'+(list.length!==1?'s':''),
+    `<div class="dup"><div class="dupTit">SE VA A ANULAR</div>${detalle}
        <div class="dupIt"><small>${plata?'total '+money(plata):'sin cargo'}</small></div></div>
-     ${ent?`<div class="aviso">${ICO.alerta} Ojo: <b>${ent} de ${list.length}</b> ya figuran entregados. Si los borrás salen del reporte y de lo facturado de la noche.</div>`:''}
-     <div class="ayuda">Se saca de la noche. No se puede deshacer.</div>`,
-    [{txt:`Sí, borrar los ${list.length}`,tipo:'dan',fn:()=>eliminarConsumos(list.map(c=>c.id),nom)},
-     {txt:'Cancelar',tipo:'gho'}]);
+     ${ent?`<div class="aviso">${ICO.alerta} Ojo: <b>${ent} de ${list.length}</b> ya figuran entregados. Al anularlos salen del reporte y de lo facturado de la noche.</div>`:''}`,
+    `Sí, anular los ${list.length}`, motivo=>eliminarConsumos(list.map(c=>c.id),nom,motivo));
 }
-/* Borra los consumos indicados. Va de a lotes de 40 para no armar una URL gigante
-   cuando el pedido es largo.
-   Cuantos se borraron lo dice el propio DELETE (Prefer: return=representation
-   hace que el server conteste con las filas que borro). No alcanza con mirar la
-   lista despues de sincronizar(): si el tick de cada 4s ya estaba pidiendo datos,
-   sincronizar() vuelve sin hacer nada y estariamos cantando un ✓ sin haber
-   verificado nada. Si el server no devolviera las filas, no inventamos un
-   numero: se confia en el OK, igual que hacia el borrado de a uno de siempre. */
-async function eliminarConsumos(ids,nom){
+async function eliminarConsumos(ids,nom,motivo){
   if(!esCargador()||!ids.length)return;
-  aviso('Borrando…','ok');
-  let borrados=0, contadas=true;
+  aviso('Anulando…','ok');
+  let anulados=0;
   try{
-    for(let i=0;i<ids.length;i+=40){
-      const lote=ids.slice(i,i+40).map(x=>encodeURIComponent(x)).join(',');
-      const r=await api('/rest/v1/consumos?id=in.('+lote+')',
-        {method:'DELETE',headers:{Prefer:'return=representation'}});
-      if(Array.isArray(r))borrados+=r.length; else contadas=false;
+    for(let i=0;i<ids.length;i+=100){
+      const lote=ids.slice(i,i+100);
+      const r=await api('/rest/v1/rpc/anular_consumos',{method:'POST',body:JSON.stringify({p_ids:lote,p_motivo:motivo})});
+      if(typeof r==='number')anulados+=r;
     }
-  }catch(e){ aviso('No se pudo borrar: '+e.message); await sincronizar(); return; }
+  }catch(e){ aviso('No se pudo anular: '+e.message); await sincronizar(); return; }
   const fuera=new Set(ids);
   consumos=consumos.filter(c=>!fuera.has(c.id));
   renderBarraCarga(); renderBarra(); bHint();
   await sincronizar();
-  // el cartel va al final: sincronizar(), cuando corre bien, limpia el que haya
-  if(contadas && borrados<ids.length) aviso(`Se borraron ${borrados} de ${ids.length} — revisá la lista`);
-  else aviso(ids.length>1?`Pedido de ${nom} borrado (${ids.length}) ✓`:'Borrado ✓','ok');
+  if(anulados<ids.length) aviso(`Se anularon ${anulados} de ${ids.length} — revisá la lista`);
+  else aviso(ids.length>1?`Pedido de ${nom} anulado (${ids.length}) ✓`:'Anulado ✓','ok');
 }
 /* --- barra: control (entregar) --- */
 let focoNom=null, bSel=new Set(), focoGrupos=[];
@@ -2195,7 +2284,7 @@ function entrarModoNoche(){
   else irA('bole','cargar');
 }
 function entrarModoSinNoche(sinPedirApertura){
-  items=[]; consumos=[];
+  items=[]; consumos=[]; itemsAnulados=[]; consumosAnulados=[]; verAnuladosBole=false; verAnuladosBarra=false;
   ['tab-carga','tab-bole','tab-barraCarga','tab-barraControl'].forEach(id=>document.getElementById(id).classList.add('hide'));
   document.getElementById('modoToggle').classList.add('hide');
   document.querySelector('nav').classList.add('hide');
@@ -2240,11 +2329,12 @@ function badges(it){
 function renderCarga(){
   document.getElementById('listaCarga').innerHTML=items.slice(0,15).map(it=>{
     const ing=ingresDe(it),tot=totalDe(it);
+    const entTxt=it.ingreso_at?` · entró ${horaCorta(it.ingreso_at)}`:'';
     return `<div class="card${completo(it)?' in':''}">
       <div class="cardTop">
         <div><div class="nombre">${esc(it.nombre)}</div>
-        <div class="meta">${hora(it)} · autoriza ${esc(it.autoriza)}${ing?` · <b style="color:var(--ok)">${ing}/${tot} adentro</b>`:''}</div></div>
-        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')">✕</button>`:''}
+        <div class="meta">${hora(it)} · autoriza ${esc(it.autoriza)}${ing?` · <b style="color:var(--ok)">${ing}/${tot} adentro</b>${entTxt}`:''}</div></div>
+        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')" title="Anular">✕</button>`:''}
       </div>
       <div class="badges">${badges(it)}</div>
       ${it.nota?`<div class="nota">${esc(it.nota)}</div>`:''}
@@ -2265,8 +2355,22 @@ function renderBole(){
     <div class="totBox"><b style="color:var(--pago)">${t.pagan}</b><span>pagan</span></div>`;
   let h=pend.map(card).join('');
   if(dentro.length)h+='<div class="secTitle">Ya ingresaron</div>'+dentro.map(card).join('');
-  document.getElementById('listaBole').innerHTML=h||
-    `<div class="sinResultados">${f?'<b>No hay nadie anotado con ese nombre.</b><br>Si insiste, consultá a los socios.':'Todavía no hay nadie anotado.'}</div>`;
+  if(!h)h=`<div class="sinResultados">${f?'<b>No hay nadie anotado con ese nombre.</b><br>Si insiste, consultá a los socios.':'Todavía no hay nadie anotado.'}</div>`;
+  if(esAdmin()&&itemsAnulados.length){
+    h+=`<button type="button" class="anToggle" onclick="verAnuladosBole=!verAnuladosBole;renderBole()">${verAnuladosBole?'Ocultar':'Ver'} anulados (${itemsAnulados.length})</button>`;
+    if(verAnuladosBole){
+      h+=itemsAnulados.map(it=>`<div class="anCard">
+        <div class="cardTop">
+          <div><div class="nombre">${esc(it.nombre)}</div>
+          <div class="meta">${hora(it)} · autoriza ${esc(it.autoriza)}</div></div>
+          <span class="anTag">ANULADO</span>
+        </div>
+        <div class="badges">${badges(it)}</div>
+        <div class="meta" style="color:#D9A3AF;margin-top:6px">Anuló ${esc(it.anulado_por||'Admin')}${it.anulado_at?' · '+horaCorta(it.anulado_at):''} — ${esc(it.motivo_anulacion||'Sin motivo')}</div>
+      </div>`).join('');
+    }
+  }
+  document.getElementById('listaBole').innerHTML=h;
 }
 function card(it){
   const tot=totalDe(it),ing=ingresDe(it),fin=completo(it);
@@ -2293,10 +2397,10 @@ function card(it){
   return `<div class="card${fin?' in':''}">
     <div class="cardTop">
       <div><div class="nombre">${esc(it.nombre)}</div>
-      <div class="meta">${hora(it)} · autoriza <b>${esc(it.autoriza)}</b></div></div>
+      <div class="meta">${hora(it)} · autoriza <b>${esc(it.autoriza)}</b>${it.ingreso_at?` · entró ${horaCorta(it.ingreso_at)}`:''}</div></div>
       <div style="display:flex;align-items:center;gap:4px">
         ${tot>1?`<div class="pill${fin?' ok':''}">${ing}/${tot}</div>`:''}
-        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')" title="Borrar">✕</button>`:''}
+        ${puedeBorrarFicha(it)?`<button class="btnDel" onclick="borrar('${it.id}')" title="Anular">✕</button>`:''}
       </div>
     </div>
     <div class="badges">${badges(it)}</div>
@@ -2330,16 +2434,19 @@ async function todos(id){
 function borrar(id){
   const it=items.find(x=>x.id===id); if(!it||!puedeBorrarFicha(it))return;
   const ing=ingresDe(it);
-  modal('¿Borrar este anotado?','Se saca de la lista de esta noche. No se puede deshacer.',
-    `<div class="dup"><div class="dupTit">SE VA A BORRAR</div>
+  pedirMotivoAnulacion('¿Anular este anotado?','Sale de la lista activa pero queda registrado en el historial con su motivo.',
+    `<div class="dup"><div class="dupTit">SE VA A ANULAR</div>
       <div class="dupIt"><b>${esc(it.nombre)}</b> — ${esc(resumenCond(it))}
       <small>lo anotó ${esc(it.autoriza)} a las ${hora(it)}</small></div></div>
      ${ing?`<div class="aviso">${ICO.alerta} Ojo: ${ing} de ${totalDe(it)} ya figuran como ingresados.</div>`:''}`,
-    [{txt:'Sí, borrar',tipo:'pri',fn:async()=>{
-        try{ await api('/rest/v1/anotados?id=eq.'+id,{method:'DELETE'});
-          items=items.filter(x=>x.id!==id); renderCarga(); renderBole(); aviso('Borrado','ok');
-        }catch(e){ aviso('No se pudo borrar: '+e.message); }
-      }},{txt:'Cancelar',tipo:'gho'}]);
+    'Sí, anular', async motivo=>{
+      try{
+        await api('/rest/v1/rpc/anular_anotado',{method:'POST',body:JSON.stringify({p_id:id,p_motivo:motivo})});
+        items=items.filter(x=>x.id!==id); renderCarga(); renderBole();
+        await sincronizar();
+        aviso('Anulado ✓','ok');
+      }catch(e){ aviso('No se pudo anular: '+e.message); }
+    });
 }
 
 /* ---------- navegación ---------- */
