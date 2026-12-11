@@ -2,7 +2,7 @@
 
 **Para toda persona o agente de IA con acceso a este repositorio.**
 
-Esta es la app de boletería y barra de FENDY, en producción. `main` **ES** producción: GitHub Pages publica automáticamente cada cambio de `main` en https://pablossg85.github.io/fendy-boleteria/ en 1–3 minutos. Un error acá lo sufren las boleteras y las barras con la fila esperando.
+Esta es la app de boletería y barra de FENDY, en producción. `main` **ES** producción: GitHub Pages publica automáticamente cada cambio de `main` en https://boleteria.fendyfunclub.com/ en 1–3 minutos. Un error acá lo sufren las boleteras y las barras con la fila esperando.
 
 Por eso, la regla es una sola:
 
